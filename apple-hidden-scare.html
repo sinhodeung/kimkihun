@@ -66,31 +66,51 @@
       position: absolute;
       border-radius: 50%;
       cursor: pointer;
-      border: 2px solid transparent;
-      transition: border-color 0.2s, transform 0.15s;
+      border: 2px solid rgba(255, 255, 255, 0.42);
+      transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
       touch-action: manipulation;
       -webkit-appearance: none;
       appearance: none;
-      background: transparent;
+      background: radial-gradient(
+        circle at 35% 30%,
+        rgba(255, 240, 240, 0.35) 0%,
+        rgba(255, 80, 80, 0.22) 45%,
+        rgba(160, 20, 30, 0.28) 100%
+      );
       padding: 0;
+      opacity: 1;
+      color: transparent;
+      box-shadow:
+        inset 0 0 14px rgba(255, 255, 255, 0.2),
+        0 0 0 1px rgba(120, 0, 0, 0.25);
     }
-    .hotspot:hover {
-      border-color: rgba(255,255,255,0.5);
-      transform: scale(1.05);
+    .hotspot:hover,
+    .hotspot:focus-visible {
+      outline: none;
+      border-color: rgba(255, 255, 255, 0.65);
+      box-shadow:
+        inset 0 0 18px rgba(255, 255, 255, 0.28),
+        0 0 0 2px rgba(200, 60, 60, 0.45);
+      transform: scale(1.04);
+    }
+    .hotspot:active {
+      transform: scale(0.98);
     }
     @media (hover: none) and (pointer: coarse) {
       .hotspot:hover {
-        border-color: transparent;
         transform: none;
-      }
-      .hotspot:active {
-        border-color: rgba(255,255,255,0.35);
       }
     }
     .hotspot.found {
       pointer-events: none;
-      opacity: 0.35;
-      border-color: rgba(0,200,0,0.6);
+      opacity: 1;
+      border: 2px solid rgba(50, 170, 80, 0.85);
+      background: radial-gradient(
+        circle at 50% 40%,
+        rgba(220, 255, 230, 0.45) 0%,
+        rgba(100, 200, 120, 0.35) 100%
+      );
+      box-shadow: inset 0 0 12px rgba(0, 80, 30, 0.2);
     }
     .footer-hint {
       margin-top: 0.75rem;
@@ -99,6 +119,31 @@
       max-width: min(400px, 100%);
       text-align: center;
       padding: 0 0.75rem;
+    }
+    .btn-restart {
+      margin-top: 1rem;
+      margin-bottom: 0.5rem;
+      padding: 12px 28px;
+      min-height: 48px;
+      min-width: min(88vw, 280px);
+      font-size: clamp(0.95rem, 4vw, 1.05rem);
+      font-weight: 600;
+      font-family: inherit;
+      color: #fff;
+      background: linear-gradient(180deg, #3d8f3d 0%, #2d6f2d 100%);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 60, 0, 0.25);
+      touch-action: manipulation;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .btn-restart:hover {
+      filter: brightness(1.06);
+    }
+    .btn-restart:active {
+      transform: scale(0.98);
     }
 
     /* 스케어 오버레이 */
@@ -349,7 +394,7 @@
       <circle cx="138" cy="92" r="36" fill="#348534" />
       <circle cx="100" cy="55" r="42" fill="#3d9440" />
       <!-- 장식 사과 (SVG로 그림 — 클릭은 HTML hotspot) -->
-      <g opacity="0.85">
+      <g opacity="1">
         <circle cx="72" cy="78" r="10" fill="#c62828" />
         <circle cx="128" cy="70" r="9" fill="#d32f2f" />
         <circle cx="100" cy="95" r="11" fill="#b71c1c" />
@@ -366,6 +411,7 @@
   </div>
 
   <p class="footer-hint">팁: 잎사귀 뒤에 가려진 사과일 수도 있어요. 천천히 둘러보세요!</p>
+  <button type="button" class="btn-restart" id="btnRestart">다시 시작</button>
 
   <div id="scare" role="dialog" aria-modal="true" aria-label="스케어">
     <div class="scare-border" aria-hidden="true"></div>
@@ -389,6 +435,7 @@
       const progressEl = document.getElementById("progress");
       const scareEl = document.getElementById("scare");
       const closeBtn = document.getElementById("closeScare");
+      const restartBtn = document.getElementById("btnRestart");
       const scareBorderEl = document.querySelector(".scare-border");
       let audioCtx = null;
       let scareActive = false;
@@ -397,6 +444,79 @@
       let heartBeatTimeout = null;
       let heartCtx = null;
       let borderBlackRatio = 0.3;
+      let tapCtx = null;
+
+      function playBubbleTap() {
+        function scheduleBubble(c) {
+          const t0 = c.currentTime + 0.02;
+          const out = c.createGain();
+          out.gain.value = 0.28;
+          out.connect(c.destination);
+
+          const pop = c.createOscillator();
+          pop.type = "sine";
+          pop.frequency.setValueAtTime(1180, t0);
+          pop.frequency.exponentialRampToValueAtTime(380, t0 + 0.055);
+          const popLp = c.createBiquadFilter();
+          popLp.type = "lowpass";
+          popLp.frequency.value = 4200;
+          const popG = c.createGain();
+          popG.gain.setValueAtTime(0.0001, t0);
+          popG.gain.linearRampToValueAtTime(0.1, t0 + 0.002);
+          popG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+          pop.connect(popLp);
+          popLp.connect(popG);
+          popG.connect(out);
+          pop.start(t0);
+          pop.stop(t0 + 0.08);
+
+          const drip = c.createOscillator();
+          drip.type = "sine";
+          drip.frequency.setValueAtTime(720, t0 + 0.028);
+          drip.frequency.exponentialRampToValueAtTime(240, t0 + 0.09);
+          const dripG = c.createGain();
+          dripG.gain.setValueAtTime(0.0001, t0 + 0.025);
+          dripG.gain.linearRampToValueAtTime(0.055, t0 + 0.032);
+          dripG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
+          drip.connect(dripG);
+          dripG.connect(out);
+          drip.start(t0 + 0.025);
+          drip.stop(t0 + 0.11);
+
+          const nSrc = c.createBufferSource();
+          nSrc.buffer = makeNoiseBuffer(c, 0.05);
+          const nHp = c.createBiquadFilter();
+          nHp.type = "highpass";
+          nHp.frequency.value = 2400;
+          const nG = c.createGain();
+          nG.gain.setValueAtTime(0.0001, t0);
+          nG.gain.linearRampToValueAtTime(0.03, t0 + 0.0012);
+          nG.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.028);
+          nSrc.connect(nHp);
+          nHp.connect(nG);
+          nG.connect(out);
+          nSrc.start(t0);
+        }
+        try {
+          if (!tapCtx || tapCtx.state === "closed") {
+            tapCtx = new (window.AudioContext || window.webkitAudioContext)();
+          }
+          const c = tapCtx;
+          if (c.state === "suspended") {
+            c.resume()
+              .then(function () {
+                scheduleBubble(c);
+              })
+              .catch(function () {
+                scheduleBubble(c);
+              });
+          } else {
+            scheduleBubble(c);
+          }
+        } catch (e) {
+          console.warn(e);
+        }
+      }
 
       function edgeRgbFromBlackT(t) {
         const R0 = 255;
@@ -464,7 +584,10 @@
           let stress = (t - 0.3) / 0.35;
           if (stress < 0) stress = 0;
           if (stress > 1) stress = 1;
-          const gainMul = 0.42 + stress * 1.05;
+          const gainMul = 0.72 + stress * 1.45;
+          const heartOut = heartCtx.createGain();
+          heartOut.gain.value = 40;
+          heartOut.connect(heartCtx.destination);
 
           function thump(offset, freq, peak, durSec) {
             const o = heartCtx.createOscillator();
@@ -481,7 +604,7 @@
             g.gain.exponentialRampToValueAtTime(0.0001, start + durSec);
             o.connect(lp);
             lp.connect(g);
-            g.connect(heartCtx.destination);
+            g.connect(heartOut);
             o.start(start);
             o.stop(start + durSec + 0.02);
           }
@@ -549,40 +672,45 @@
           const t0 = ctx.currentTime;
           const master = ctx.createGain();
           master.gain.setValueAtTime(0.001, t0);
-          master.gain.exponentialRampToValueAtTime(0.44, t0 + 0.03);
-          master.gain.setValueAtTime(0.4, t0 + 0.75);
-          master.gain.exponentialRampToValueAtTime(0.1, t0 + 1.35);
+          master.gain.exponentialRampToValueAtTime(0.92, t0 + 0.03);
+          master.gain.setValueAtTime(0.84, t0 + 1.55);
+          master.gain.setValueAtTime(0.72, t0 + 2.15);
+          master.gain.exponentialRampToValueAtTime(0.14, t0 + 3.45);
           const dry = ctx.createGain();
-          dry.gain.value = 0.92;
+          dry.gain.value = 1;
+          const outBoost = ctx.createGain();
+          outBoost.gain.value = 40;
           master.connect(dry);
-          dry.connect(ctx.destination);
+          dry.connect(outBoost);
 
           // 짧은 피드백 딜레이 (금속성 울림)
           const delay = ctx.createDelay(0.15);
           delay.delayTime.setValueAtTime(0.052, t0);
           const delayFb = ctx.createGain();
-          delayFb.gain.value = 0.34;
+          delayFb.gain.value = 0.38;
           const delayMix = ctx.createGain();
-          delayMix.gain.value = 0.24;
+          delayMix.gain.value = 0.44;
           master.connect(delay);
           delay.connect(delayFb);
           delayFb.connect(delay);
           delay.connect(delayMix);
-          delayMix.connect(ctx.destination);
+          delayMix.connect(outBoost);
+          outBoost.connect(ctx.destination);
 
           // 저역 럼블 (불안한 저음)
           const sub = ctx.createOscillator();
           sub.type = "sine";
           sub.frequency.setValueAtTime(58, t0);
           sub.frequency.exponentialRampToValueAtTime(38, t0 + 0.45);
-          sub.frequency.exponentialRampToValueAtTime(52, t0 + 0.9);
+          sub.frequency.exponentialRampToValueAtTime(52, t0 + 1.35);
           const subG = ctx.createGain();
-          subG.gain.setValueAtTime(0.22, t0);
-          subG.gain.exponentialRampToValueAtTime(0.06, t0 + 1.2);
+          subG.gain.setValueAtTime(0.46, t0);
+          subG.gain.setValueAtTime(0.38, t0 + 1.1);
+          subG.gain.exponentialRampToValueAtTime(0.1, t0 + 2.65);
           sub.connect(subG);
           subG.connect(master);
           sub.start(t0);
-          sub.stop(t0 + 1.25);
+          sub.stop(t0 + 2.7);
 
           // 불협화음 톱니파 쌍 (비트)
           for (let i = 0; i < 2; i++) {
@@ -591,21 +719,22 @@
             const det = i === 0 ? 0 : 6.7;
             o.frequency.setValueAtTime(105 + det, t0);
             o.frequency.exponentialRampToValueAtTime(420 + det * 8, t0 + 0.18);
-            o.frequency.exponentialRampToValueAtTime(180 + det, t0 + 0.55);
+            o.frequency.exponentialRampToValueAtTime(180 + det, t0 + 0.85);
             const bp = ctx.createBiquadFilter();
             bp.type = "bandpass";
             bp.Q.value = 2.2;
             bp.frequency.setValueAtTime(400, t0);
-            bp.frequency.exponentialRampToValueAtTime(2800, t0 + 0.12);
-            bp.frequency.exponentialRampToValueAtTime(900, t0 + 0.5);
+            bp.frequency.exponentialRampToValueAtTime(2800, t0 + 0.16);
+            bp.frequency.exponentialRampToValueAtTime(900, t0 + 0.75);
             const g = ctx.createGain();
-            g.gain.setValueAtTime(0.09 + i * 0.03, t0);
-            g.gain.exponentialRampToValueAtTime(0.015, t0 + 0.65);
+            g.gain.setValueAtTime(0.19 + i * 0.05, t0);
+            g.gain.setValueAtTime(0.12 + i * 0.03, t0 + 0.55);
+            g.gain.exponentialRampToValueAtTime(0.025, t0 + 1.25);
             o.connect(bp);
             bp.connect(g);
             g.connect(master);
             o.start(t0);
-            o.stop(t0 + 0.7);
+            o.stop(t0 + 1.3);
           }
 
           // 사각파 고역 찌르기
@@ -613,103 +742,116 @@
           sq.type = "square";
           sq.frequency.setValueAtTime(220, t0);
           sq.frequency.linearRampToValueAtTime(1400, t0 + 0.08);
-          sq.frequency.exponentialRampToValueAtTime(320, t0 + 0.35);
+          sq.frequency.exponentialRampToValueAtTime(320, t0 + 0.55);
           const sqF = ctx.createBiquadFilter();
           sqF.type = "highpass";
           sqF.frequency.value = 600;
           const sqG = ctx.createGain();
-          sqG.gain.setValueAtTime(0.04, t0);
-          sqG.gain.exponentialRampToValueAtTime(0.006, t0 + 0.4);
+          sqG.gain.setValueAtTime(0.09, t0);
+          sqG.gain.setValueAtTime(0.055, t0 + 0.35);
+          sqG.gain.exponentialRampToValueAtTime(0.01, t0 + 0.85);
           sq.connect(sqF);
           sqF.connect(sqG);
           sqG.connect(master);
           sq.start(t0);
-          sq.stop(t0 + 0.42);
+          sq.stop(t0 + 0.9);
 
-          // 어린아이 비명 (높은 음역 + 비브라토 + 밝은 포만트, 별도 버스로 크게)
+          // 남성형 비명 (저·중음역, 거친 포만트 + 짧은 쉰 하모닉)
           const screamBus = ctx.createGain();
-          screamBus.gain.value = 1.22;
+          screamBus.gain.value = 2.05;
           screamBus.connect(master);
 
           const vib = ctx.createOscillator();
           vib.type = "sine";
-          vib.frequency.setValueAtTime(5.2, t0);
-          vib.frequency.linearRampToValueAtTime(7.8, t0 + 0.35);
+          vib.frequency.setValueAtTime(3.4, t0);
+          vib.frequency.linearRampToValueAtTime(5.2, t0 + 0.55);
           const vibDepth = ctx.createGain();
-          vibDepth.gain.value = 42;
+          vibDepth.gain.value = 16;
           vib.connect(vibDepth);
 
           const scream = ctx.createOscillator();
           scream.type = "sawtooth";
-          scream.frequency.setValueAtTime(880, t0);
-          scream.frequency.exponentialRampToValueAtTime(3400, t0 + 0.1);
-          scream.frequency.exponentialRampToValueAtTime(1280, t0 + 0.28);
-          scream.frequency.exponentialRampToValueAtTime(760, t0 + 0.52);
+          scream.frequency.setValueAtTime(280, t0);
+          scream.frequency.exponentialRampToValueAtTime(520, t0 + 0.08);
+          scream.frequency.exponentialRampToValueAtTime(920, t0 + 0.22);
+          scream.frequency.exponentialRampToValueAtTime(680, t0 + 0.48);
+          scream.frequency.exponentialRampToValueAtTime(440, t0 + 0.78);
+          scream.frequency.exponentialRampToValueAtTime(320, t0 + 1.15);
           vibDepth.connect(scream.frequency);
 
-          const scBp = ctx.createBiquadFilter();
-          scBp.type = "bandpass";
-          scBp.frequency.setValueAtTime(2200, t0);
-          scBp.frequency.exponentialRampToValueAtTime(3800, t0 + 0.12);
-          scBp.frequency.exponentialRampToValueAtTime(2600, t0 + 0.45);
-          scBp.Q.value = 2.4;
-          const scPeak = ctx.createBiquadFilter();
-          scPeak.type = "peaking";
-          scPeak.frequency.value = 3100;
-          scPeak.Q.value = 2.2;
-          scPeak.gain.value = 10;
+          const scLp = ctx.createBiquadFilter();
+          scLp.type = "lowpass";
+          scLp.frequency.setValueAtTime(3400, t0);
+          scLp.frequency.exponentialRampToValueAtTime(1500, t0 + 0.72);
+          scLp.Q.value = 0.86;
+          const fMale1 = ctx.createBiquadFilter();
+          fMale1.type = "peaking";
+          fMale1.frequency.value = 480;
+          fMale1.Q.value = 1.4;
+          fMale1.gain.value = 9;
+          const fMale2 = ctx.createBiquadFilter();
+          fMale2.type = "peaking";
+          fMale2.frequency.value = 1180;
+          fMale2.Q.value = 1.9;
+          fMale2.gain.value = 7;
+          const fMale3 = ctx.createBiquadFilter();
+          fMale3.type = "peaking";
+          fMale3.frequency.value = 2200;
+          fMale3.Q.value = 1.6;
+          fMale3.gain.value = 5;
           const scG = ctx.createGain();
           scG.gain.setValueAtTime(0.001, t0);
-          scG.gain.linearRampToValueAtTime(0.52, t0 + 0.035);
-          scG.gain.setValueAtTime(0.48, t0 + 0.14);
-          scG.gain.exponentialRampToValueAtTime(0.08, t0 + 0.62);
-          scream.connect(scBp);
-          scBp.connect(scPeak);
-          scPeak.connect(scG);
+          scG.gain.linearRampToValueAtTime(0.76, t0 + 0.045);
+          scG.gain.setValueAtTime(0.68, t0 + 0.22);
+          scG.gain.setValueAtTime(0.58, t0 + 0.55);
+          scG.gain.exponentialRampToValueAtTime(0.08, t0 + 1.42);
+          scream.connect(scLp);
+          scLp.connect(fMale1);
+          fMale1.connect(fMale2);
+          fMale2.connect(fMale3);
+          fMale3.connect(scG);
           scG.connect(screamBus);
           scream.start(t0);
-          scream.stop(t0 + 0.65);
+          scream.stop(t0 + 1.48);
           vib.start(t0);
-          vib.stop(t0 + 0.65);
+          vib.stop(t0 + 1.48);
 
-          const screamHi = ctx.createOscillator();
-          screamHi.type = "triangle";
-          screamHi.frequency.setValueAtTime(1760, t0);
-          screamHi.frequency.exponentialRampToValueAtTime(6600, t0 + 0.1);
-          screamHi.frequency.exponentialRampToValueAtTime(2400, t0 + 0.28);
-          screamHi.frequency.exponentialRampToValueAtTime(1400, t0 + 0.52);
-          vibDepth.connect(screamHi.frequency);
-          const hiF = ctx.createBiquadFilter();
-          hiF.type = "highpass";
-          hiF.frequency.value = 1800;
-          const hiG = ctx.createGain();
-          hiG.gain.setValueAtTime(0.001, t0);
-          hiG.gain.linearRampToValueAtTime(0.22, t0 + 0.04);
-          hiG.gain.exponentialRampToValueAtTime(0.03, t0 + 0.55);
-          screamHi.connect(hiF);
-          hiF.connect(hiG);
-          hiG.connect(screamBus);
-          screamHi.start(t0);
-          screamHi.stop(t0 + 0.65);
+          const growl = ctx.createOscillator();
+          growl.type = "square";
+          growl.frequency.setValueAtTime(165, t0);
+          growl.frequency.exponentialRampToValueAtTime(340, t0 + 0.12);
+          growl.frequency.exponentialRampToValueAtTime(220, t0 + 0.75);
+          vibDepth.connect(growl.frequency);
+          const grLp = ctx.createBiquadFilter();
+          grLp.type = "lowpass";
+          grLp.frequency.value = 620;
+          const grG = ctx.createGain();
+          grG.gain.setValueAtTime(0.001, t0);
+          grG.gain.linearRampToValueAtTime(0.34, t0 + 0.06);
+          grG.gain.setValueAtTime(0.22, t0 + 0.35);
+          grG.gain.exponentialRampToValueAtTime(0.04, t0 + 1.05);
+          growl.connect(grLp);
+          grLp.connect(grG);
+          grG.connect(screamBus);
+          growl.start(t0);
+          growl.stop(t0 + 1.1);
 
-          const cryAir = ctx.createOscillator();
-          cryAir.type = "triangle";
-          cryAir.frequency.setValueAtTime(2400, t0);
-          cryAir.frequency.exponentialRampToValueAtTime(5200, t0 + 0.08);
-          cryAir.frequency.exponentialRampToValueAtTime(1600, t0 + 0.22);
-          const airF = ctx.createBiquadFilter();
-          airF.type = "bandpass";
-          airF.frequency.value = 4200;
-          airF.Q.value = 1.8;
-          const airG = ctx.createGain();
-          airG.gain.setValueAtTime(0.001, t0);
-          airG.gain.linearRampToValueAtTime(0.18, t0 + 0.02);
-          airG.gain.exponentialRampToValueAtTime(0.02, t0 + 0.28);
-          cryAir.connect(airF);
-          airF.connect(airG);
-          airG.connect(screamBus);
-          cryAir.start(t0);
-          cryAir.stop(t0 + 0.32);
+          const raspSrc = ctx.createBufferSource();
+          raspSrc.buffer = makeNoiseBuffer(ctx, 0.38);
+          const raspBp = ctx.createBiquadFilter();
+          raspBp.type = "bandpass";
+          raspBp.frequency.setValueAtTime(900, t0);
+          raspBp.frequency.exponentialRampToValueAtTime(2000, t0 + 0.14);
+          raspBp.Q.value = 1.35;
+          const raspG = ctx.createGain();
+          raspG.gain.setValueAtTime(0.001, t0);
+          raspG.gain.linearRampToValueAtTime(0.32, t0 + 0.025);
+          raspG.gain.setValueAtTime(0.18, t0 + 0.12);
+          raspG.gain.exponentialRampToValueAtTime(0.012, t0 + 0.48);
+          raspSrc.connect(raspBp);
+          raspBp.connect(raspG);
+          raspG.connect(screamBus);
+          raspSrc.start(t0);
 
           // LFO로 마스터 톱니 하나의 볼륨 흔들기
           const lfo = ctx.createOscillator();
@@ -719,7 +861,7 @@
           const modOsc = ctx.createOscillator();
           modOsc.type = "sawtooth";
           modOsc.frequency.setValueAtTime(90, t0);
-          modOsc.frequency.exponentialRampToValueAtTime(240, t0 + 0.25);
+          modOsc.frequency.exponentialRampToValueAtTime(240, t0 + 0.45);
           const modGain = ctx.createGain();
           modGain.gain.setValueAtTime(0.1, t0);
           lfo.connect(lfoDepth);
@@ -729,15 +871,16 @@
           modF.type = "lowpass";
           modF.frequency.value = 1200;
           const modOut = ctx.createGain();
-          modOut.gain.setValueAtTime(0.065, t0);
-          modOut.gain.exponentialRampToValueAtTime(0.012, t0 + 0.55);
+          modOut.gain.setValueAtTime(0.12, t0);
+          modOut.gain.setValueAtTime(0.08, t0 + 0.45);
+          modOut.gain.exponentialRampToValueAtTime(0.018, t0 + 1.15);
           modGain.connect(modF);
           modF.connect(modOut);
           modOut.connect(master);
           modOsc.start(t0);
-          modOsc.stop(t0 + 0.58);
+          modOsc.stop(t0 + 1.2);
           lfo.start(t0);
-          lfo.stop(t0 + 0.58);
+          lfo.stop(t0 + 1.2);
 
           // 노이즈 버스트 여러 번
           function playNoiseBurst(start, dur, peak, hpFreq) {
@@ -755,22 +898,36 @@
             ng.connect(master);
             src.start(start);
           }
-          playNoiseBurst(t0, 0.22, 0.32, 1500);
-          playNoiseBurst(t0 + 0.14, 0.18, 0.28, 2200);
-          playNoiseBurst(t0 + 0.28, 0.26, 0.3, 800);
-          playNoiseBurst(t0 + 0.5, 0.2, 0.22, 1800);
+          playNoiseBurst(t0, 0.22, 0.58, 1500);
+          playNoiseBurst(t0 + 0.14, 0.18, 0.52, 2200);
+          playNoiseBurst(t0 + 0.28, 0.26, 0.54, 800);
+          playNoiseBurst(t0 + 0.5, 0.2, 0.44, 1800);
+          playNoiseBurst(t0 + 0.85, 0.28, 0.38, 1200);
+          playNoiseBurst(t0 + 1.25, 0.32, 0.36, 900);
+          playNoiseBurst(t0 + 1.75, 0.26, 0.32, 1400);
 
           // 날카로운 클릭/크랙 연출 (매우 짧은 펄스)
           const click = ctx.createOscillator();
           click.type = "square";
           click.frequency.value = 80;
           const cG = ctx.createGain();
-          cG.gain.setValueAtTime(0.25, t0);
+          cG.gain.setValueAtTime(0.48, t0);
           cG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.04);
           click.connect(cG);
           cG.connect(master);
           click.start(t0);
           click.stop(t0 + 0.05);
+          const click2 = ctx.createOscillator();
+          click2.type = "square";
+          click2.frequency.value = 72;
+          const cG2 = ctx.createGain();
+          cG2.gain.setValueAtTime(0.001, t0 + 1.05);
+          cG2.gain.linearRampToValueAtTime(0.22, t0 + 1.06);
+          cG2.gain.exponentialRampToValueAtTime(0.001, t0 + 1.12);
+          click2.connect(cG2);
+          cG2.connect(master);
+          click2.start(t0 + 1.05);
+          click2.stop(t0 + 1.14);
         } catch (e) {
           console.warn(e);
         }
@@ -785,6 +942,21 @@
         if (scareBorderEl) {
           applyBorderFromBlackRatio(0.3);
         }
+      }
+
+      function restartGame() {
+        if (scareSoundTimer) {
+          window.clearTimeout(scareSoundTimer);
+          scareSoundTimer = null;
+        }
+        scareEl.classList.remove("show");
+        stopSound();
+        scareActive = false;
+        found = 0;
+        progressEl.textContent = "찾은 개수: 0 / " + NEED;
+        document.querySelectorAll(".hotspot").forEach(function (btn) {
+          btn.classList.remove("found");
+        });
       }
 
       function triggerScare() {
@@ -804,6 +976,7 @@
       document.querySelectorAll(".hotspot").forEach(function (btn) {
         btn.addEventListener("click", function () {
           if (btn.classList.contains("found")) return;
+          playBubbleTap();
           btn.classList.add("found");
           found++;
           progressEl.textContent = "찾은 개수: " + found + " / " + NEED;
@@ -822,6 +995,12 @@
         stopSound();
         scareActive = false;
       });
+
+      if (restartBtn) {
+        restartBtn.addEventListener("click", function () {
+          restartGame();
+        });
+      }
 
       document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && scareEl.classList.contains("show")) {
