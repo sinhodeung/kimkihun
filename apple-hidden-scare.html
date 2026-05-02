@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#7ec87e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>사과 나무 숨은그림찾기</title>
+  <style>
+    * { box-sizing: border-box; }
+    html {
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      background: linear-gradient(180deg, #87ceeb 0%, #b8e0ff 45%, #c8f0c8 45%, #7cb87c 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px));
+      color: #2a3a2a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1 {
+      font-size: clamp(1.1rem, 4.2vw, 1.35rem);
+      font-weight: 700;
+      margin: 0.5rem 0 0.25rem;
+      text-shadow: 0 1px 0 rgba(255,255,255,0.6);
+      text-align: center;
+      max-width: 100%;
+      padding: 0 0.25rem;
+    }
+    .sub {
+      font-size: clamp(0.85rem, 3.6vw, 0.95rem);
+      opacity: 0.9;
+      margin-bottom: 0.75rem;
+      text-align: center;
+      max-width: 22rem;
+      padding: 0 0.5rem;
+    }
+    .progress {
+      font-size: clamp(0.8rem, 3.4vw, 0.9rem);
+      margin-bottom: 0.5rem;
+      color: #1a4a1a;
+    }
+    .stage-wrap {
+      position: relative;
+      width: min(100%, 420px, calc(100vw - 1.25rem));
+      max-height: min(68dvh, 520px);
+      aspect-ratio: 4 / 5;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+      overflow: hidden;
+      background: #6ab06a;
+      flex-shrink: 0;
+    }
+    .stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hotspot {
+      position: absolute;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border-color 0.2s, transform 0.15s;
+      touch-action: manipulation;
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      padding: 0;
+    }
+    .hotspot:hover {
+      border-color: rgba(255,255,255,0.5);
+      transform: scale(1.05);
+    }
+    @media (hover: none) and (pointer: coarse) {
+      .hotspot:hover {
+        border-color: transparent;
+        transform: none;
+      }
+      .hotspot:active {
+        border-color: rgba(255,255,255,0.35);
+      }
+    }
+    .hotspot.found {
+      pointer-events: none;
+      opacity: 0.35;
+      border-color: rgba(0,200,0,0.6);
+    }
+    .footer-hint {
+      margin-top: 0.75rem;
+      font-size: clamp(0.72rem, 3.2vw, 0.8rem);
+      color: #3d5c3d;
+      max-width: min(400px, 100%);
+      text-align: center;
+      padding: 0 0.75rem;
+    }
+
+    /* 스케어 오버레이 */
+    #scare {
+      display: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      z-index: 9999;
+      background: radial-gradient(ellipse at center, #120308 0%, #020002 55%, #000 100%);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    #scare.show {
+      display: flex;
+    }
+    .scare-border {
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      --edge-r: 178;
+      --edge-g: 25;
+      --edge-b: 34;
+      --outer-a: 0.38;
+    }
+    .scare-border::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 1;
+      background: radial-gradient(
+        ellipse 94% 94% at 50% 48%,
+        transparent 0%,
+        transparent 35%,
+        rgba(var(--edge-r), var(--edge-g), var(--edge-b), 0.07) 46%,
+        rgba(var(--edge-r), var(--edge-g), var(--edge-b), 0.22) 54%,
+        rgba(var(--edge-r), var(--edge-g), var(--edge-b), 0.42) 64%,
+        rgba(var(--edge-r), var(--edge-g), var(--edge-b), 0.68) 78%,
+        rgba(var(--edge-r), var(--edge-g), var(--edge-b), 0.88) 88%,
+        rgba(0, 0, 0, var(--outer-a)) 100%
+      );
+      transition: background 0.1s ease-out;
+    }
+    .scare-quote {
+      position: absolute;
+      left: 50%;
+      top: 42%;
+      z-index: 15;
+      transform: translate(-50%, -50%);
+      width: min(96%, calc(100vw - 1.25rem));
+      max-width: 40rem;
+      margin: 0;
+      padding: 0 max(0.75rem, env(safe-area-inset-left, 0px)) 0 max(0.75rem, env(safe-area-inset-right, 0px));
+      font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: clamp(1.2rem, 5.8vw, 3.2rem);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      line-height: 1.25;
+      text-align: center;
+      text-transform: none;
+      color: #fff;
+      text-shadow:
+        0 0 3px #000,
+        0 1px 2px #000,
+        0 2px 8px rgba(0, 0, 0, 0.85),
+        0 0 24px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      visibility: hidden;
+    }
+    #scare.show .scare-quote {
+      animation: scareQuoteSeq 3.4s ease-in-out forwards;
+    }
+    @keyframes scareQuoteSeq {
+      0% {
+        opacity: 0;
+        visibility: visible;
+        transform: translate(-50%, -50%) scale(0.88);
+        filter: blur(6px);
+      }
+      12% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+        filter: blur(0);
+      }
+      38% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+      }
+      52% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(1.02);
+        filter: blur(3px);
+      }
+      53%, 100% {
+        opacity: 0;
+        visibility: hidden;
+      }
+    }
+    .scare-img-wrap {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      will-change: opacity;
+      background: #050505;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+    #scare.show .scare-img-wrap {
+      animation: scareReveal 0.28s ease-out forwards;
+      animation-delay: 0.95s;
+    }
+    @keyframes scareReveal {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+    .scare-face {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      object-position: center center;
+      filter: contrast(1.12) saturate(1.2);
+      opacity: 1;
+      animation: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    #scare.show .scare-face {
+      animation: scareShake 0.07s infinite, scarePulse 0.32s ease-in-out infinite alternate;
+      animation-delay: 1.2s, 1.2s;
+    }
+    @keyframes scareShake {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(-7px, 5px) rotate(-0.7deg); }
+      50% { transform: translate(8px, -4px) rotate(0.8deg); }
+      75% { transform: translate(-5px, -6px) rotate(-0.4deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+    @media (max-width: 480px) {
+      #scare.show .scare-face {
+        animation: scareShakePhone 0.08s infinite, scarePulse 0.32s ease-in-out infinite alternate;
+        animation-delay: 1.2s, 1.2s;
+      }
+    }
+    @keyframes scareShakePhone {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      25% { transform: translate(-4px, 3px) rotate(-0.5deg); }
+      50% { transform: translate(4px, -3px) rotate(0.55deg); }
+      75% { transform: translate(-3px, -3px) rotate(-0.3deg); }
+      100% { transform: translate(0, 0) rotate(0deg); }
+    }
+    @keyframes scarePulse {
+      0% { filter: contrast(1.1) saturate(1.2) drop-shadow(0 0 8px #600); }
+      100% { filter: contrast(1.35) saturate(1.5) drop-shadow(0 0 28px #a00); }
+    }
+    .close-scare {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: max(1rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
+      padding: 14px 28px;
+      min-height: 48px;
+      min-width: min(90vw, 280px);
+      font-size: clamp(0.95rem, 4vw, 1rem);
+      border: none;
+      border-radius: 10px;
+      background: #444;
+      color: #fff;
+      cursor: pointer;
+      z-index: 10001;
+      touch-action: manipulation;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .close-scare:hover { background: #666; }
+    .close-scare:active { background: #555; }
+
+    .hotspot--1 {
+      left: 24% !important;
+      top: 22% !important;
+      width: 20% !important;
+      height: 16% !important;
+    }
+    .hotspot--2 {
+      left: 54% !important;
+      top: 19% !important;
+      width: 20% !important;
+      height: 15% !important;
+    }
+    .hotspot--3 {
+      left: 38% !important;
+      top: 31% !important;
+      width: 22% !important;
+      height: 16% !important;
+    }
+    @media (min-width: 481px) {
+      .hotspot--1 {
+        left: 28% !important;
+        top: 26% !important;
+        width: 14% !important;
+        height: 11% !important;
+      }
+      .hotspot--2 {
+        left: 58% !important;
+        top: 22% !important;
+        width: 13% !important;
+        height: 10% !important;
+      }
+      .hotspot--3 {
+        left: 42% !important;
+        top: 34% !important;
+        width: 15% !important;
+        height: 12% !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>사과 나무 숨은그림찾기</h1>
+  <p class="sub">나무에 숨어 있는 <strong>다른 사과</strong>를 3개 찾아 클릭해 보세요!</p>
+  <p class="progress" id="progress">찾은 개수: 0 / 3</p>
+
+  <div class="stage-wrap" id="stageWrap" aria-label="게임 화면">
+    <svg class="stage" viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- 하늘 -->
+      <rect width="200" height="250" fill="#7ec87e" />
+      <!-- 잔디 -->
+      <ellipse cx="100" cy="235" rx="95" ry="25" fill="#4a9a4a" />
+      <!-- 나무 줄기 -->
+      <rect x="88" y="120" width="24" height="100" rx="4" fill="#5c3d2e" />
+      <!-- 수관 -->
+      <circle cx="100" cy="85" r="58" fill="#2d7a2d" />
+      <circle cx="65" cy="95" r="38" fill="#3a8f3a" />
+      <circle cx="138" cy="92" r="36" fill="#348534" />
+      <circle cx="100" cy="55" r="42" fill="#3d9440" />
+      <!-- 장식 사과 (SVG로 그림 — 클릭은 HTML hotspot) -->
+      <g opacity="0.85">
+        <circle cx="72" cy="78" r="10" fill="#c62828" />
+        <circle cx="128" cy="70" r="9" fill="#d32f2f" />
+        <circle cx="100" cy="95" r="11" fill="#b71c1c" />
+        <circle cx="55" cy="108" r="8" fill="#c62828" />
+        <circle cx="145" cy="105" r="9" fill="#e53935" />
+        <circle cx="95" cy="58" r="8" fill="#d32f2f" />
+        <circle cx="118" cy="48" r="7" fill="#c62828" />
+      </g>
+    </svg>
+    <!-- 클릭 영역: 퍼센트로 배치 (viewBox 200x250 기준 대략) -->
+    <button type="button" class="hotspot hotspot--1" data-target="1" aria-label="숨은 사과 1"></button>
+    <button type="button" class="hotspot hotspot--2" data-target="2" aria-label="숨은 사과 2"></button>
+    <button type="button" class="hotspot hotspot--3" data-target="3" aria-label="숨은 사과 3"></button>
+  </div>
+
+  <p class="footer-hint">팁: 잎사귀 뒤에 가려진 사과일 수도 있어요. 천천히 둘러보세요!</p>
+
+  <div id="scare" role="dialog" aria-modal="true" aria-label="스케어">
+    <div class="scare-border" aria-hidden="true"></div>
+    <p class="scare-quote">Why did you leave me here?</p>
+    <div class="scare-img-wrap">
+      <img
+        class="scare-face"
+        src="귀신2.png"
+        alt=""
+        decoding="async"
+        fetchpriority="high"
+      />
+    </div>
+    <button type="button" class="close-scare" id="closeScare">닫기 (소리 끔)</button>
+  </div>
+
+  <script>
+    (function () {
+      const NEED = 3;
+      let found = 0;
+      const progressEl = document.getElementById("progress");
+      const scareEl = document.getElementById("scare");
+      const closeBtn = document.getElementById("closeScare");
+      const scareBorderEl = document.querySelector(".scare-border");
+      let audioCtx = null;
+      let scareActive = false;
+      let scareSoundTimer = null;
+      let borderRampTimer = null;
+      let heartBeatTimeout = null;
+      let heartCtx = null;
+      let borderBlackRatio = 0.3;
+
+      function edgeRgbFromBlackT(t) {
+        const R0 = 255;
+        const G0 = 34;
+        const B0 = 46;
+        return {
+          r: Math.round(R0 * (1 - t)),
+          g: Math.round(G0 * (1 - t)),
+          b: Math.round(B0 * (1 - t)),
+        };
+      }
+
+      function applyBorderFromBlackRatio(t) {
+        if (!scareBorderEl) return;
+        const rgb = edgeRgbFromBlackT(t);
+        const outerA = Math.min(0.94, 0.26 + t * 0.88);
+        scareBorderEl.style.setProperty("--edge-r", String(rgb.r));
+        scareBorderEl.style.setProperty("--edge-g", String(rgb.g));
+        scareBorderEl.style.setProperty("--edge-b", String(rgb.b));
+        scareBorderEl.style.setProperty("--outer-a", String(outerA));
+      }
+
+      function stopBorderRampAndHeart() {
+        if (borderRampTimer) {
+          window.clearInterval(borderRampTimer);
+          borderRampTimer = null;
+        }
+        if (heartBeatTimeout) {
+          window.clearTimeout(heartBeatTimeout);
+          heartBeatTimeout = null;
+        }
+        if (heartCtx) {
+          heartCtx.close().catch(function () {});
+          heartCtx = null;
+        }
+      }
+
+      function scheduleHeartBeat() {
+        heartBeatTimeout = null;
+        if (!scareActive || borderBlackRatio >= 0.65) {
+          if (heartCtx) {
+            heartCtx.close().catch(function () {});
+            heartCtx = null;
+          }
+          return;
+        }
+        if (!heartCtx) {
+          try {
+            heartCtx = new (window.AudioContext || window.webkitAudioContext)();
+          } catch (e) {
+            return;
+          }
+        }
+        playOneLubDub();
+      }
+
+      function playOneLubDub() {
+        if (!scareActive || !heartCtx) return;
+        try {
+          if (heartCtx.state === "suspended") {
+            heartCtx.resume();
+          }
+          const t0 = heartCtx.currentTime;
+          const t = borderBlackRatio;
+          let stress = (t - 0.3) / 0.35;
+          if (stress < 0) stress = 0;
+          if (stress > 1) stress = 1;
+          const gainMul = 0.42 + stress * 1.05;
+
+          function thump(offset, freq, peak, durSec) {
+            const o = heartCtx.createOscillator();
+            o.type = "sine";
+            const start = t0 + offset;
+            o.frequency.setValueAtTime(freq, start);
+            o.frequency.exponentialRampToValueAtTime(freq * 0.45, start + durSec * 0.75);
+            const lp = heartCtx.createBiquadFilter();
+            lp.type = "lowpass";
+            lp.frequency.value = 210;
+            const g = heartCtx.createGain();
+            g.gain.setValueAtTime(0.0001, start);
+            g.gain.linearRampToValueAtTime(peak * gainMul, start + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, start + durSec);
+            o.connect(lp);
+            lp.connect(g);
+            g.connect(heartCtx.destination);
+            o.start(start);
+            o.stop(start + durSec + 0.02);
+          }
+
+          thump(0, 54, 0.92, 0.095);
+          thump(0.11, 42, 0.62, 0.125);
+
+          const gapMs = Math.round(780 - stress * 500);
+          const untilNext = 240 + Math.max(240, gapMs);
+
+          if (borderBlackRatio < 0.65 && scareActive) {
+            heartBeatTimeout = window.setTimeout(scheduleHeartBeat, untilNext);
+          } else {
+            if (heartCtx) {
+              heartCtx.close().catch(function () {});
+              heartCtx = null;
+            }
+          }
+        } catch (err) {
+          console.warn(err);
+        }
+      }
+
+      function startBorderRampAndHeart() {
+        stopBorderRampAndHeart();
+        borderBlackRatio = 0.3;
+        applyBorderFromBlackRatio(borderBlackRatio);
+
+        borderRampTimer = window.setInterval(function () {
+          if (borderBlackRatio >= 0.65) {
+            window.clearInterval(borderRampTimer);
+            borderRampTimer = null;
+            return;
+          }
+          borderBlackRatio = Math.min(0.65, borderBlackRatio + 0.02);
+          applyBorderFromBlackRatio(borderBlackRatio);
+          if (borderBlackRatio >= 0.65) {
+            window.clearInterval(borderRampTimer);
+            borderRampTimer = null;
+          }
+        }, 100);
+
+        heartBeatTimeout = window.setTimeout(function () {
+          scheduleHeartBeat();
+        }, 40);
+      }
+
+      function makeNoiseBuffer(ctx, seconds) {
+        const n = Math.floor(ctx.sampleRate * seconds);
+        const buf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) {
+          d[i] = (Math.random() * 2 - 1) * 0.95;
+        }
+        return buf;
+      }
+
+      function playScareSound() {
+        try {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          const ctx = audioCtx;
+          const t0 = ctx.currentTime;
+          const master = ctx.createGain();
+          master.gain.setValueAtTime(0.001, t0);
+          master.gain.exponentialRampToValueAtTime(0.44, t0 + 0.03);
+          master.gain.setValueAtTime(0.4, t0 + 0.75);
+          master.gain.exponentialRampToValueAtTime(0.1, t0 + 1.35);
+          const dry = ctx.createGain();
+          dry.gain.value = 0.92;
+          master.connect(dry);
+          dry.connect(ctx.destination);
+
+          // 짧은 피드백 딜레이 (금속성 울림)
+          const delay = ctx.createDelay(0.15);
+          delay.delayTime.setValueAtTime(0.052, t0);
+          const delayFb = ctx.createGain();
+          delayFb.gain.value = 0.34;
+          const delayMix = ctx.createGain();
+          delayMix.gain.value = 0.24;
+          master.connect(delay);
+          delay.connect(delayFb);
+          delayFb.connect(delay);
+          delay.connect(delayMix);
+          delayMix.connect(ctx.destination);
+
+          // 저역 럼블 (불안한 저음)
+          const sub = ctx.createOscillator();
+          sub.type = "sine";
+          sub.frequency.setValueAtTime(58, t0);
+          sub.frequency.exponentialRampToValueAtTime(38, t0 + 0.45);
+          sub.frequency.exponentialRampToValueAtTime(52, t0 + 0.9);
+          const subG = ctx.createGain();
+          subG.gain.setValueAtTime(0.22, t0);
+          subG.gain.exponentialRampToValueAtTime(0.06, t0 + 1.2);
+          sub.connect(subG);
+          subG.connect(master);
+          sub.start(t0);
+          sub.stop(t0 + 1.25);
+
+          // 불협화음 톱니파 쌍 (비트)
+          for (let i = 0; i < 2; i++) {
+            const o = ctx.createOscillator();
+            o.type = "sawtooth";
+            const det = i === 0 ? 0 : 6.7;
+            o.frequency.setValueAtTime(105 + det, t0);
+            o.frequency.exponentialRampToValueAtTime(420 + det * 8, t0 + 0.18);
+            o.frequency.exponentialRampToValueAtTime(180 + det, t0 + 0.55);
+            const bp = ctx.createBiquadFilter();
+            bp.type = "bandpass";
+            bp.Q.value = 2.2;
+            bp.frequency.setValueAtTime(400, t0);
+            bp.frequency.exponentialRampToValueAtTime(2800, t0 + 0.12);
+            bp.frequency.exponentialRampToValueAtTime(900, t0 + 0.5);
+            const g = ctx.createGain();
+            g.gain.setValueAtTime(0.09 + i * 0.03, t0);
+            g.gain.exponentialRampToValueAtTime(0.015, t0 + 0.65);
+            o.connect(bp);
+            bp.connect(g);
+            g.connect(master);
+            o.start(t0);
+            o.stop(t0 + 0.7);
+          }
+
+          // 사각파 고역 찌르기
+          const sq = ctx.createOscillator();
+          sq.type = "square";
+          sq.frequency.setValueAtTime(220, t0);
+          sq.frequency.linearRampToValueAtTime(1400, t0 + 0.08);
+          sq.frequency.exponentialRampToValueAtTime(320, t0 + 0.35);
+          const sqF = ctx.createBiquadFilter();
+          sqF.type = "highpass";
+          sqF.frequency.value = 600;
+          const sqG = ctx.createGain();
+          sqG.gain.setValueAtTime(0.04, t0);
+          sqG.gain.exponentialRampToValueAtTime(0.006, t0 + 0.4);
+          sq.connect(sqF);
+          sqF.connect(sqG);
+          sqG.connect(master);
+          sq.start(t0);
+          sq.stop(t0 + 0.42);
+
+          // 어린아이 비명 (높은 음역 + 비브라토 + 밝은 포만트, 별도 버스로 크게)
+          const screamBus = ctx.createGain();
+          screamBus.gain.value = 1.22;
+          screamBus.connect(master);
+
+          const vib = ctx.createOscillator();
+          vib.type = "sine";
+          vib.frequency.setValueAtTime(5.2, t0);
+          vib.frequency.linearRampToValueAtTime(7.8, t0 + 0.35);
+          const vibDepth = ctx.createGain();
+          vibDepth.gain.value = 42;
+          vib.connect(vibDepth);
+
+          const scream = ctx.createOscillator();
+          scream.type = "sawtooth";
+          scream.frequency.setValueAtTime(880, t0);
+          scream.frequency.exponentialRampToValueAtTime(3400, t0 + 0.1);
+          scream.frequency.exponentialRampToValueAtTime(1280, t0 + 0.28);
+          scream.frequency.exponentialRampToValueAtTime(760, t0 + 0.52);
+          vibDepth.connect(scream.frequency);
+
+          const scBp = ctx.createBiquadFilter();
+          scBp.type = "bandpass";
+          scBp.frequency.setValueAtTime(2200, t0);
+          scBp.frequency.exponentialRampToValueAtTime(3800, t0 + 0.12);
+          scBp.frequency.exponentialRampToValueAtTime(2600, t0 + 0.45);
+          scBp.Q.value = 2.4;
+          const scPeak = ctx.createBiquadFilter();
+          scPeak.type = "peaking";
+          scPeak.frequency.value = 3100;
+          scPeak.Q.value = 2.2;
+          scPeak.gain.value = 10;
+          const scG = ctx.createGain();
+          scG.gain.setValueAtTime(0.001, t0);
+          scG.gain.linearRampToValueAtTime(0.52, t0 + 0.035);
+          scG.gain.setValueAtTime(0.48, t0 + 0.14);
+          scG.gain.exponentialRampToValueAtTime(0.08, t0 + 0.62);
+          scream.connect(scBp);
+          scBp.connect(scPeak);
+          scPeak.connect(scG);
+          scG.connect(screamBus);
+          scream.start(t0);
+          scream.stop(t0 + 0.65);
+          vib.start(t0);
+          vib.stop(t0 + 0.65);
+
+          const screamHi = ctx.createOscillator();
+          screamHi.type = "triangle";
+          screamHi.frequency.setValueAtTime(1760, t0);
+          screamHi.frequency.exponentialRampToValueAtTime(6600, t0 + 0.1);
+          screamHi.frequency.exponentialRampToValueAtTime(2400, t0 + 0.28);
+          screamHi.frequency.exponentialRampToValueAtTime(1400, t0 + 0.52);
+          vibDepth.connect(screamHi.frequency);
+          const hiF = ctx.createBiquadFilter();
+          hiF.type = "highpass";
+          hiF.frequency.value = 1800;
+          const hiG = ctx.createGain();
+          hiG.gain.setValueAtTime(0.001, t0);
+          hiG.gain.linearRampToValueAtTime(0.22, t0 + 0.04);
+          hiG.gain.exponentialRampToValueAtTime(0.03, t0 + 0.55);
+          screamHi.connect(hiF);
+          hiF.connect(hiG);
+          hiG.connect(screamBus);
+          screamHi.start(t0);
+          screamHi.stop(t0 + 0.65);
+
+          const cryAir = ctx.createOscillator();
+          cryAir.type = "triangle";
+          cryAir.frequency.setValueAtTime(2400, t0);
+          cryAir.frequency.exponentialRampToValueAtTime(5200, t0 + 0.08);
+          cryAir.frequency.exponentialRampToValueAtTime(1600, t0 + 0.22);
+          const airF = ctx.createBiquadFilter();
+          airF.type = "bandpass";
+          airF.frequency.value = 4200;
+          airF.Q.value = 1.8;
+          const airG = ctx.createGain();
+          airG.gain.setValueAtTime(0.001, t0);
+          airG.gain.linearRampToValueAtTime(0.18, t0 + 0.02);
+          airG.gain.exponentialRampToValueAtTime(0.02, t0 + 0.28);
+          cryAir.connect(airF);
+          airF.connect(airG);
+          airG.connect(screamBus);
+          cryAir.start(t0);
+          cryAir.stop(t0 + 0.32);
+
+          // LFO로 마스터 톱니 하나의 볼륨 흔들기
+          const lfo = ctx.createOscillator();
+          lfo.frequency.value = 14;
+          const lfoDepth = ctx.createGain();
+          lfoDepth.gain.value = 0.055;
+          const modOsc = ctx.createOscillator();
+          modOsc.type = "sawtooth";
+          modOsc.frequency.setValueAtTime(90, t0);
+          modOsc.frequency.exponentialRampToValueAtTime(240, t0 + 0.25);
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(0.1, t0);
+          lfo.connect(lfoDepth);
+          lfoDepth.connect(modGain.gain);
+          modOsc.connect(modGain);
+          const modF = ctx.createBiquadFilter();
+          modF.type = "lowpass";
+          modF.frequency.value = 1200;
+          const modOut = ctx.createGain();
+          modOut.gain.setValueAtTime(0.065, t0);
+          modOut.gain.exponentialRampToValueAtTime(0.012, t0 + 0.55);
+          modGain.connect(modF);
+          modF.connect(modOut);
+          modOut.connect(master);
+          modOsc.start(t0);
+          modOsc.stop(t0 + 0.58);
+          lfo.start(t0);
+          lfo.stop(t0 + 0.58);
+
+          // 노이즈 버스트 여러 번
+          function playNoiseBurst(start, dur, peak, hpFreq) {
+            const src = ctx.createBufferSource();
+            src.buffer = makeNoiseBuffer(ctx, dur + 0.05);
+            const hp = ctx.createBiquadFilter();
+            hp.type = "highpass";
+            hp.frequency.value = hpFreq;
+            const ng = ctx.createGain();
+            ng.gain.setValueAtTime(0.001, start);
+            ng.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+            ng.gain.exponentialRampToValueAtTime(0.001, start + dur);
+            src.connect(hp);
+            hp.connect(ng);
+            ng.connect(master);
+            src.start(start);
+          }
+          playNoiseBurst(t0, 0.22, 0.32, 1500);
+          playNoiseBurst(t0 + 0.14, 0.18, 0.28, 2200);
+          playNoiseBurst(t0 + 0.28, 0.26, 0.3, 800);
+          playNoiseBurst(t0 + 0.5, 0.2, 0.22, 1800);
+
+          // 날카로운 클릭/크랙 연출 (매우 짧은 펄스)
+          const click = ctx.createOscillator();
+          click.type = "square";
+          click.frequency.value = 80;
+          const cG = ctx.createGain();
+          cG.gain.setValueAtTime(0.25, t0);
+          cG.gain.exponentialRampToValueAtTime(0.001, t0 + 0.04);
+          click.connect(cG);
+          cG.connect(master);
+          click.start(t0);
+          click.stop(t0 + 0.05);
+        } catch (e) {
+          console.warn(e);
+        }
+      }
+
+      function stopSound() {
+        stopBorderRampAndHeart();
+        if (audioCtx && audioCtx.state !== "closed") {
+          audioCtx.close().catch(function () {});
+          audioCtx = null;
+        }
+        if (scareBorderEl) {
+          applyBorderFromBlackRatio(0.3);
+        }
+      }
+
+      function triggerScare() {
+        if (scareActive) return;
+        scareActive = true;
+        scareEl.classList.add("show");
+        startBorderRampAndHeart();
+        if (scareSoundTimer) {
+          window.clearTimeout(scareSoundTimer);
+        }
+        scareSoundTimer = window.setTimeout(function () {
+          scareSoundTimer = null;
+          playScareSound();
+        }, 1050);
+      }
+
+      document.querySelectorAll(".hotspot").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          if (btn.classList.contains("found")) return;
+          btn.classList.add("found");
+          found++;
+          progressEl.textContent = "찾은 개수: " + found + " / " + NEED;
+          if (found >= NEED) {
+            triggerScare();
+          }
+        });
+      });
+
+      closeBtn.addEventListener("click", function () {
+        if (scareSoundTimer) {
+          window.clearTimeout(scareSoundTimer);
+          scareSoundTimer = null;
+        }
+        scareEl.classList.remove("show");
+        stopSound();
+        scareActive = false;
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && scareEl.classList.contains("show")) {
+          closeBtn.click();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
